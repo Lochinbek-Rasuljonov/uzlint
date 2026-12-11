@@ -1,5 +1,8 @@
 import io
 import json
+import os
+import subprocess
+import sys
 
 import pytest
 
@@ -90,10 +93,27 @@ def test_github_format(folder, capsys):
         (["-", "--ignore", "UZ001"], 0, ""),
     ],
 )
-def test_stdin(args, code, out, monkeypatch, capsys):
-    monkeypatch.setattr("sys.stdin", io.StringIO("so'z"))
+def test_stdin(args, code, out, monkeypatch, capsysbinary):
+    monkeypatch.setattr("sys.stdin", io.TextIOWrapper(io.BytesIO(b"so'z")))
     assert main(args) == code
-    assert capsys.readouterr().out == out
+    assert capsysbinary.readouterr().out.decode().replace("\r\n", "\n") == out
+
+
+@pytest.mark.parametrize("args", [["a.txt"], ["-"], ["-", "--fix"]])
+def test_a_pipe_with_a_legacy_encoding(folder, args):
+    """What a Windows console does to a pipe."""
+    text = b"so'z\r\n"
+    (folder / "a.txt").write_bytes(text)
+    result = subprocess.run(
+        [sys.executable, "-m", "uzlint", *args],
+        input=text,
+        capture_output=True,
+        env={**os.environ, "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"},
+    )
+    assert b"Traceback" not in result.stderr
+    assert "soʻz" in result.stdout.decode()
+    if "--fix" in args:
+        assert result.stdout.decode() == "soʻz\r\n"
 
 
 def test_version(capsys):

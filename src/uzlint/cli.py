@@ -4,6 +4,7 @@ import argparse
 import sys
 from collections.abc import Iterator, Sequence
 from importlib.metadata import version
+from io import TextIOWrapper
 from pathlib import Path
 
 from .rules import RULES, check, fix
@@ -15,6 +16,10 @@ SKIPPED_DIRECTORIES = {"node_modules", "venv", "dist", "build", "__pycache__"}
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Return 0 if the text is clean, 1 if there are problems, 2 if a file can't be read."""
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, TextIOWrapper):
+            # Windows gives a pipe a legacy encoding that has no ʻ
+            stream.reconfigure(encoding="utf-8")
     args = _parser().parse_args(argv)
     if args.paths == ["-"]:
         return _stdin(args.fix, args.ignore)
@@ -29,18 +34,19 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"{path}: {error}", file=sys.stderr)
             unreadable = True
             continue
+        name = path.as_posix()
         problems = check(text, ignore=args.ignore)
         if args.fix and problems:
             path.write_bytes(fix(text, ignore=args.ignore).encode())
             fixed += len(problems)
-            print(f"{path}: fixed {len(problems)}")
+            print(f"{name}: fixed {len(problems)}")
             continue
         found += len(problems)
         for problem in problems:
-            where = f"{path}:{problem.line}:{problem.column}"
+            where = f"{name}:{problem.line}:{problem.column}"
             if args.format == "github":
                 print(
-                    f"::error file={path},line={problem.line},col={problem.column},"
+                    f"::error file={name},line={problem.line},col={problem.column},"
                     f"title={problem.rule}::{problem.message}"
                 )
             else:
@@ -54,9 +60,10 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 def _stdin(fixing: bool, ignore: Sequence[str]) -> int:
-    text = sys.stdin.read()
+    # Bytes here too: text streams would change the encoding and the line endings on Windows
+    text = sys.stdin.buffer.read().decode()
     if fixing:
-        sys.stdout.write(fix(text, ignore=ignore))
+        sys.stdout.buffer.write(fix(text, ignore=ignore).encode())
         return 0
     problems = check(text, ignore=ignore)
     for problem in problems:

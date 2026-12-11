@@ -59,7 +59,7 @@ Problems appear as annotations on the changed lines.
 from uzlint import check, fix
 
 fix("O'zbekiston ta’limi")  # "Oʻzbekiston taʼlimi"
-check("ma'no")[0].rule      # "UZ002"
+check("ma'no")[0].rule  # "UZ002"
 ```
 
 ## Rules
