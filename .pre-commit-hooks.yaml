@@ -1,0 +1,6 @@
+- id: uzlint
+  name: uzlint
+  description: Fix wrong apostrophes and mixed alphabets in Uzbek text
+  entry: uzlint --fix
+  language: python
+  types: [text]
