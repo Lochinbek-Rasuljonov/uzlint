@@ -116,6 +116,15 @@ def test_a_pipe_with_a_legacy_encoding(folder, args):
         assert result.stdout.decode() == "soʻz\r\n"
 
 
+def test_output_captured_by_a_caller(folder, monkeypatch):
+    """Called from Python, stdout may be any file-like object."""
+    (folder / "a.txt").write_bytes(b"so'z")
+    out = io.StringIO()
+    monkeypatch.setattr("sys.stdout", out)
+    assert main(["a.txt"]) == 1
+    assert out.getvalue().startswith("a.txt:1:1: UZ001")
+
+
 def test_version(capsys):
     with pytest.raises(SystemExit):
         main(["--version"])
